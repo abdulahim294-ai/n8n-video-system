@@ -1,0 +1,10 @@
+# Lean n8n control-plane image.
+# Rendering is intentionally delegated to ephemeral GitHub-hosted runners.
+# Keep binary media out of this container and persist n8n state in external Postgres.
+FROM n8nio/n8n:latest
+
+ENV N8N_DIAGNOSTICS_ENABLED=false \
+    N8N_VERSION_NOTIFICATIONS_ENABLED=false \
+    N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=true
+
+USER node
