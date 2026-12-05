@@ -144,7 +144,7 @@
     },
     {
       "id": "cs-stage-research",
-      "name": "Research Agent · الأدلة والمصادر",
+      "name": "Research Agent",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
@@ -177,7 +177,7 @@
     },
     {
       "id": "cs-stage-creative_strategy",
-      "name": "Creative Strategy Agent · الاستراتيجية التحريرية",
+      "name": "Creative Strategy Agent",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
@@ -210,7 +210,7 @@
     },
     {
       "id": "cs-stage-scriptwriting",
-      "name": "Scriptwriter Agent · السيناريو",
+      "name": "Scriptwriter Agent",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
@@ -243,7 +243,7 @@
     },
     {
       "id": "cs-stage-character_analysis",
-      "name": "Character Analysis Agent · تحليل الشخصية",
+      "name": "Character Analysis Agent",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
@@ -276,7 +276,7 @@
     },
     {
       "id": "cs-stage-visual_direction",
-      "name": "Visual Director Agent · التوجيه البصري",
+      "name": "Visual Director Agent",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
@@ -309,7 +309,7 @@
     },
     {
       "id": "cs-stage-voice_preparation",
-      "name": "Voice Preparation Agent · إعداد التعليق",
+      "name": "Voice Preparation — Hassan",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
@@ -342,7 +342,7 @@
     },
     {
       "id": "cs-stage-quality_assurance",
-      "name": "Quality Assurance Agent · ضمان الجودة",
+      "name": "Quality Assurance Gate",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
@@ -375,7 +375,7 @@
     },
     {
       "id": "cs-qa-gate",
-      "name": "QA Decision Gate · لا تجاوز للفشل",
+      "name": "QA Allows Review Package?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
@@ -416,7 +416,7 @@
     },
     {
       "id": "cs-package",
-      "name": "Production Packaging · حزمة التسليم",
+      "name": "Production Packaging",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
@@ -449,7 +449,7 @@
     },
     {
       "id": "cs-review-response",
-      "name": "Return Human Review Package",
+      "name": "Return Review Package",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.4,
       "position": [
@@ -478,7 +478,7 @@
     },
     {
       "id": "cs-qa-block-response",
-      "name": "Return QA Blocked · إيقاف آمن",
+      "name": "Return QA Blocked",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.4,
       "position": [
@@ -674,113 +674,7 @@
       "main": [
         [
           {
-            "node": "Research Agent · الأدلة والمصادر",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Research Agent · الأدلة والمصادر": {
-      "main": [
-        [
-          {
-            "node": "Creative Strategy Agent · الاستراتيجية التحريرية",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Creative Strategy Agent · الاستراتيجية التحريرية": {
-      "main": [
-        [
-          {
-            "node": "Scriptwriter Agent · السيناريو",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Scriptwriter Agent · السيناريو": {
-      "main": [
-        [
-          {
-            "node": "Character Analysis Agent · تحليل الشخصية",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Character Analysis Agent · تحليل الشخصية": {
-      "main": [
-        [
-          {
-            "node": "Visual Director Agent · التوجيه البصري",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Visual Director Agent · التوجيه البصري": {
-      "main": [
-        [
-          {
-            "node": "Voice Preparation Agent · إعداد التعليق",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Voice Preparation Agent · إعداد التعليق": {
-      "main": [
-        [
-          {
-            "node": "Quality Assurance Agent · ضمان الجودة",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Quality Assurance Agent · ضمان الجودة": {
-      "main": [
-        [
-          {
-            "node": "QA Decision Gate · لا تجاوز للفشل",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "QA Decision Gate · لا تجاوز للفشل": {
-      "main": [
-        [
-          {
-            "node": "Production Packaging · حزمة التسليم",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Return QA Blocked · إيقاف آمن",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Production Packaging · حزمة التسليم": {
-      "main": [
-        [
-          {
-            "node": "Return Human Review Package",
+            "node": "Research Agent",
             "type": "main",
             "index": 0
           }
@@ -825,6 +719,112 @@
         [
           {
             "node": "Return Cancellation Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Research Agent": {
+      "main": [
+        [
+          {
+            "node": "Creative Strategy Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Creative Strategy Agent": {
+      "main": [
+        [
+          {
+            "node": "Scriptwriter Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scriptwriter Agent": {
+      "main": [
+        [
+          {
+            "node": "Character Analysis Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Character Analysis Agent": {
+      "main": [
+        [
+          {
+            "node": "Visual Director Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Visual Director Agent": {
+      "main": [
+        [
+          {
+            "node": "Voice Preparation — Hassan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Voice Preparation — Hassan": {
+      "main": [
+        [
+          {
+            "node": "Quality Assurance Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Quality Assurance Gate": {
+      "main": [
+        [
+          {
+            "node": "QA Allows Review Package?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "QA Allows Review Package?": {
+      "main": [
+        [
+          {
+            "node": "Production Packaging",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return QA Blocked",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Production Packaging": {
+      "main": [
+        [
+          {
+            "node": "Return Review Package",
             "type": "main",
             "index": 0
           }
