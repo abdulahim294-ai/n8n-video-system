@@ -169,7 +169,9 @@ def synthesize(request: TTSRequest):
             if index < len(chunks) - 1:
                 waves.append(np.zeros(int(sample_rate * 0.22), dtype=np.float32))
 
-        output_path = Path(tempfile.mkstemp(suffix=".wav")[1])
+        output_fd, output_name = tempfile.mkstemp(suffix=".wav")
+        os.close(output_fd)
+        output_path = Path(output_name)
         sf.write(output_path, np.concatenate(waves), sample_rate, subtype="PCM_16")
 
     return FileResponse(
