@@ -120,7 +120,7 @@
       ],
       "parameters": {
         "method": "POST",
-        "url": "={{ $vars.CARTOON_STUDIO_WORKER_URL  }} + '/v1/runs' }}",
+        "url": "={{ $vars.CARTOON_STUDIO_WORKER_URL + '/v1/runs' }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "httpHeaderAuth",
         "sendBody": true,
@@ -153,7 +153,7 @@
       ],
       "parameters": {
         "method": "POST",
-        "url": "={{ $vars.CARTOON_STUDIO_WORKER_URL  }} + '/v1/runs/' + $('Create Durable Run').first().json.run_id + '/stages/research' }}",
+        "url": "={{ $vars.CARTOON_STUDIO_WORKER_URL + '/v1/runs/' + $('Create Durable Run').first().json.run_id + '/stages/research' }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "httpHeaderAuth",
         "sendBody": true,
@@ -186,7 +186,7 @@
       ],
       "parameters": {
         "method": "POST",
-        "url": "={{ $vars.CARTOON_STUDIO_WORKER_URL  }} + '/v1/runs/' + $('Create Durable Run').first().json.run_id + '/stages/creative_strategy' }}",
+        "url": "={{ $vars.CARTOON_STUDIO_WORKER_URL + '/v1/runs/' + $('Create Durable Run').first().json.run_id + '/stages/creative_strategy' }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "httpHeaderAuth",
         "sendBody": true,
@@ -219,7 +219,7 @@
       ],
       "parameters": {
         "method": "POST",
-        "url": "={{ $vars.CARTOON_STUDIO_WORKER_URL  }} + '/v1/runs/' + $('Create Durable Run').first().json.run_id + '/stages/scriptwriting' }}",
+        "url": "={{ $vars.CARTOON_STUDIO_WORKER_URL + '/v1/runs/' + $('Create Durable Run').first().json.run_id + '/stages/scriptwriting' }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "httpHeaderAuth",
         "sendBody": true,
@@ -252,7 +252,7 @@
       ],
       "parameters": {
         "method": "POST",
-        "url": "={{ $vars.CARTOON_STUDIO_WORKER_URL  }} + '/v1/runs/' + $('Create Durable Run').first().json.run_id + '/stages/character_analysis' }}",
+        "url": "={{ $vars.CARTOON_STUDIO_WORKER_URL + '/v1/runs/' + $('Create Durable Run').first().json.run_id + '/stages/character_analysis' }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "httpHeaderAuth",
         "sendBody": true,
@@ -285,7 +285,7 @@
       ],
       "parameters": {
         "method": "POST",
-        "url": "={{ $vars.CARTOON_STUDIO_WORKER_URL  }} + '/v1/runs/' + $('Create Durable Run').first().json.run_id + '/stages/visual_direction' }}",
+        "url": "={{ $vars.CARTOON_STUDIO_WORKER_URL + '/v1/runs/' + $('Create Durable Run').first().json.run_id + '/stages/visual_direction' }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "httpHeaderAuth",
         "sendBody": true,
@@ -318,7 +318,7 @@
       ],
       "parameters": {
         "method": "POST",
-        "url": "={{ $vars.CARTOON_STUDIO_WORKER_URL  }} + '/v1/runs/' + $('Create Durable Run').first().json.run_id + '/stages/voice_preparation' }}",
+        "url": "={{ $vars.CARTOON_STUDIO_WORKER_URL + '/v1/runs/' + $('Create Durable Run').first().json.run_id + '/stages/voice_preparation' }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "httpHeaderAuth",
         "sendBody": true,
@@ -351,7 +351,7 @@
       ],
       "parameters": {
         "method": "POST",
-        "url": "={{ $vars.CARTOON_STUDIO_WORKER_URL  }} + '/v1/runs/' + $('Create Durable Run').first().json.run_id + '/stages/quality_assurance' }}",
+        "url": "={{ $vars.CARTOON_STUDIO_WORKER_URL + '/v1/runs/' + $('Create Durable Run').first().json.run_id + '/stages/quality_assurance' }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "httpHeaderAuth",
         "sendBody": true,
@@ -425,7 +425,7 @@
       ],
       "parameters": {
         "method": "POST",
-        "url": "={{ $vars.CARTOON_STUDIO_WORKER_URL  }} + '/v1/runs/' + $('Create Durable Run').first().json.run_id + '/stages/production_packaging' }}",
+        "url": "={{ $vars.CARTOON_STUDIO_WORKER_URL + '/v1/runs/' + $('Create Durable Run').first().json.run_id + '/stages/production_packaging' }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "httpHeaderAuth",
         "sendBody": true,
@@ -535,7 +535,7 @@
       ],
       "parameters": {
         "method": "GET",
-        "url": "={{ $vars.CARTOON_STUDIO_WORKER_URL  }} + '/v1/runs/' + $json.body.run_id' }}",
+        "url": "={{ $vars.CARTOON_STUDIO_WORKER_URL + '/v1/runs/' + $json.body.run_id }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "httpHeaderAuth",
         "options": {
@@ -604,7 +604,7 @@
       ],
       "parameters": {
         "method": "POST",
-        "url": "={{ $vars.CARTOON_STUDIO_WORKER_URL  }} + '/v1/runs/' + $json.body.run_id + '/cancel' }}",
+        "url": "={{ $vars.CARTOON_STUDIO_WORKER_URL + '/v1/runs/' + $json.body.run_id + '/cancel' }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "httpHeaderAuth",
         "options": {
