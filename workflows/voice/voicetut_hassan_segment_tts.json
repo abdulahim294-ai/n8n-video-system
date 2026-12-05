@@ -1,0 +1,364 @@
+{
+  "name": "Cartoon Studio — VoiceTut Hassan Segment TTS",
+  "nodes": [
+    {
+      "id": "1",
+      "name": "Voice Segment Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -800,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "cartoon-studio/voice/hassan",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "cartoon-studio-voice-hassan"
+    },
+    {
+      "id": "2",
+      "name": "Validate Segment + Lock Voice",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -580,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const body = $input.first().json.body ?? $input.first().json;\nconst text = String(body.narration_text ?? body.text ?? \"\").trim();\nif (!text) throw new Error(\"Missing narration_text/text.\");\nif (text.length > 950) throw new Error(\"Segment exceeds 950 characters. Split the script into shorter narration segments before calling this endpoint.\");\nreturn [{json:{text, speaker_name:\"Hassan\", num_step:32, guidance_scale:2, speed:0.96, denoise:true, project_id:body.project_id ?? null, workflow_run_id:body.workflow_run_id ?? null, segment_id:body.segment_id ?? null, voice_provider:\"voicetut-egyptian-tashkeel\", voice_id:\"Hassan\"}}];"
+      }
+    },
+    {
+      "id": "3",
+      "name": "Start VoiceTut Generation",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -340,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://hugging-apps-voicetut-egyptian-tashkeel.hf.space/gradio_api/call/generate",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ JSON.stringify({ data: [$json.text, $json.speaker_name, $json.num_step, $json.guidance_scale, $json.speed, $json.denoise] }) }}",
+        "options": {
+          "response": {
+            "responseFormat": "json"
+          }
+        }
+      }
+    },
+    {
+      "id": "4",
+      "name": "Capture Event ID",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -100,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const start = $input.first().json;\nconst eventId = start.event_id ?? start.body?.event_id;\nif (!eventId) throw new Error(\"VoiceTut did not return an event_id: \" + JSON.stringify(start).slice(0,500));\nconst source = $(\"Validate Segment + Lock Voice\").first().json;\nreturn [{json:{...source,event_id:eventId,poll_count:0}}];"
+      }
+    },
+    {
+      "id": "5",
+      "name": "Wait Before Poll",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        140,
+        0
+      ],
+      "parameters": {
+        "amount": 2,
+        "unit": "seconds"
+      }
+    },
+    {
+      "id": "6",
+      "name": "Poll VoiceTut Event",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        360,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://hugging-apps-voicetut-egyptian-tashkeel.hf.space/gradio_api/call/generate/' + $json.event_id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "text/event-stream"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "responseFormat": "text",
+            "neverError": true
+          }
+        }
+      }
+    },
+    {
+      "id": "7",
+      "name": "Parse SSE + Bound Polling",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const polled = $input.first().json;\nconst prior = $(\"Wait for Next Poll\").isExecuted ? $(\"Wait for Next Poll\").first().json : $(\"Capture Event ID\").first().json;\nconst raw = String(polled.data ?? polled.body ?? polled);\nconst lines = raw.split(/\\\\r?\\\\n/).filter(line => line.startsWith(\"data:\"));\nlet event = null;\nfor (const line of lines) { try { event = JSON.parse(line.slice(5).trim()); } catch {} }\nconst count = (prior.poll_count ?? 0) + 1;\nif (event?.msg === \"process_completed\" && event.success !== false) {\n  const item = event.output?.data?.[0];\n  const url = item?.url ?? item?.orig_name_url ?? null;\n  if (!url) throw new Error(\"VoiceTut completed but returned no downloadable audio URL: \" + JSON.stringify(event).slice(0,700));\n  return [{json:{...prior,poll_count:count,done:true,audio_url:url}}];\n}\nif (event?.msg === \"process_completed\" && event.success === false) throw new Error(\"VoiceTut generation failed: \" + JSON.stringify(event).slice(0,700));\nif (event?.msg === \"error\") throw new Error(\"VoiceTut error: \" + JSON.stringify(event).slice(0,700));\nif (count >= 25) throw new Error(\"VoiceTut polling timed out after 25 checks.\");\nreturn [{json:{...prior,poll_count:count,done:false}}];"
+      }
+    },
+    {
+      "id": "8",
+      "name": "Generation Complete?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        840,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "done-condition",
+              "leftValue": "={{ $json.done }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "9",
+      "name": "Download WAV",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1080,
+        -120
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.audio_url }}",
+        "options": {
+          "response": {
+            "responseFormat": "file",
+            "outputPropertyName": "data"
+          }
+        }
+      }
+    },
+    {
+      "id": "10",
+      "name": "Return WAV to Caller",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1320,
+        -120
+      ],
+      "parameters": {
+        "respondWith": "binary",
+        "responseDataSource": "binary",
+        "inputFieldName": "data",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "audio/wav"
+              },
+              {
+                "name": "X-Cartoon-Studio-Voice",
+                "value": "Hassan"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "11",
+      "name": "Wait for Next Poll",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1080,
+        120
+      ],
+      "parameters": {
+        "amount": 2,
+        "unit": "seconds"
+      }
+    }
+  ],
+  "connections": {
+    "Voice Segment Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate Segment + Lock Voice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Segment + Lock Voice": {
+      "main": [
+        [
+          {
+            "node": "Start VoiceTut Generation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start VoiceTut Generation": {
+      "main": [
+        [
+          {
+            "node": "Capture Event ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Capture Event ID": {
+      "main": [
+        [
+          {
+            "node": "Wait Before Poll",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait Before Poll": {
+      "main": [
+        [
+          {
+            "node": "Poll VoiceTut Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Poll VoiceTut Event": {
+      "main": [
+        [
+          {
+            "node": "Parse SSE + Bound Polling",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse SSE + Bound Polling": {
+      "main": [
+        [
+          {
+            "node": "Generation Complete?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generation Complete?": {
+      "main": [
+        [
+          {
+            "node": "Download WAV",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait for Next Poll",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for Next Poll": {
+      "main": [
+        [
+          {
+            "node": "Poll VoiceTut Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download WAV": {
+      "main": [
+        [
+          {
+            "node": "Return WAV to Caller",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true
+  },
+  "active": false,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}
