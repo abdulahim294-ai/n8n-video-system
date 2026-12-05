@@ -1,28 +1,111 @@
 {
-  "name": "Cartoon Studio — Director Orchestrator v1.0",
+  "name": "Cartoon Studio — Intelligent Director v1.1 (Arabic Cartoon Production)",
   "nodes": [
     {
-      "id": "cs-webhook",
+      "id": "cs-start",
       "name": "Start Cartoon Studio Run",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
       "position": [
-        -1100,
-        0
+        -1500,
+        -200
       ],
       "parameters": {
         "httpMethod": "POST",
         "path": "cartoon-studio/v1/run",
         "authentication": "headerAuth",
         "responseMode": "responseNode",
-        "options": {
-          "allowedOrigins": ""
-        }
+        "options": {}
       },
-      "webhookId": "cartoon-studio-v1-run",
+      "webhookId": "cartoon-studio-v11-run",
       "credentials": {
         "httpHeaderAuth": {
           "name": "Cartoon Studio Start Trigger"
+        }
+      }
+    },
+    {
+      "id": "cs-validate",
+      "name": "Validate Intake Contract",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -1260,
+        -200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "intake-project_id",
+              "leftValue": "={{ $json.body.project_id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            },
+            {
+              "id": "intake-topic",
+              "leftValue": "={{ $json.body.topic }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            },
+            {
+              "id": "intake-character_name",
+              "leftValue": "={{ $json.body.character_name }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            },
+            {
+              "id": "intake-source_work",
+              "leftValue": "={{ $json.body.source_work }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            },
+            {
+              "id": "intake-idempotency_key",
+              "leftValue": "={{ $json.body.idempotency_key }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "cs-invalid",
+      "name": "Reject Invalid Intake",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        -1000,
+        80
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { error: 'invalid_intake', message: 'Required fields: project_id, topic, character_name, source_work, idempotency_key.' } }}",
+        "options": {
+          "responseCode": 400
         }
       }
     },
@@ -32,22 +115,23 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        -850,
-        0
+        -1000,
+        -200
       ],
       "parameters": {
         "method": "POST",
-        "url": "={{ $vars.CARTOON_STUDIO_WORKER_URL + '/v1/runs' }}",
+        "url": "={{ $vars.CARTOON_STUDIO_WORKER_URL  }} + '/v1/runs' }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "httpHeaderAuth",
         "sendBody": true,
         "contentType": "raw",
         "rawContentType": "application/json",
-        "body": "={{ JSON.stringify({ project_id: $json.body.project_id, topic: $json.body.topic, character_name: $json.body.character_name, source_work: $json.body.source_work, target_duration_minutes: $json.body.target_duration_minutes || 10, idempotency_key: $json.body.idempotency_key, editorial_notes: $json.body.editorial_notes || '' }) }}",
+        "body": "={{ JSON.stringify({ project_id: $json.body.project_id, topic: $json.body.topic, character_name: $json.body.character_name, source_work: $json.body.source_work, target_duration_minutes: $json.body.target_duration_minutes ?? 10, idempotency_key: $json.body.idempotency_key, editorial_notes: $json.body.editorial_notes ?? '' }) }}",
         "options": {
-          "timeout": 30000,
+          "timeout": 600000,
           "response": {
-            "responseFormat": "json"
+            "responseFormat": "json",
+            "neverError": false
           }
         }
       },
@@ -55,30 +139,32 @@
         "httpHeaderAuth": {
           "name": "Cartoon Studio Worker API"
         }
-      }
+      },
+      "onError": "stopWorkflow"
     },
     {
-      "id": "cs-research",
-      "name": "Research Agent",
+      "id": "cs-stage-research",
+      "name": "Research Agent · الأدلة والمصادر",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        -600,
-        0
+        -740,
+        -200
       ],
       "parameters": {
         "method": "POST",
-        "url": "={{ $vars.CARTOON_STUDIO_WORKER_URL + '/v1/runs/' + $('Create Durable Run').item.json.run_id + '/stages/research' }}",
+        "url": "={{ $vars.CARTOON_STUDIO_WORKER_URL  }} + '/v1/runs/' + $('Create Durable Run').first().json.run_id + '/stages/research' }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "httpHeaderAuth",
         "sendBody": true,
         "contentType": "raw",
         "rawContentType": "application/json",
-        "body": "={{ JSON.stringify({ contract_version: '1.0', run_id: $('Create Durable Run').item.json.run_id, stage_key: 'research' }) }}",
+        "body": "={{ JSON.stringify({ contract_version: '1.0', run_id: $('Create Durable Run').first().json.run_id, stage_key: 'research' }) }}",
         "options": {
-          "timeout": 300000,
+          "timeout": 600000,
           "response": {
-            "responseFormat": "json"
+            "responseFormat": "json",
+            "neverError": false
           }
         }
       },
@@ -86,30 +172,32 @@
         "httpHeaderAuth": {
           "name": "Cartoon Studio Worker API"
         }
-      }
+      },
+      "onError": "stopWorkflow"
     },
     {
-      "id": "cs-creative_strategy",
-      "name": "Creative Strategy Agent",
+      "id": "cs-stage-creative_strategy",
+      "name": "Creative Strategy Agent · الاستراتيجية التحريرية",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        -350,
-        0
+        -490,
+        -200
       ],
       "parameters": {
         "method": "POST",
-        "url": "={{ $vars.CARTOON_STUDIO_WORKER_URL + '/v1/runs/' + $('Create Durable Run').item.json.run_id + '/stages/creative_strategy' }}",
+        "url": "={{ $vars.CARTOON_STUDIO_WORKER_URL  }} + '/v1/runs/' + $('Create Durable Run').first().json.run_id + '/stages/creative_strategy' }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "httpHeaderAuth",
         "sendBody": true,
         "contentType": "raw",
         "rawContentType": "application/json",
-        "body": "={{ JSON.stringify({ contract_version: '1.0', run_id: $('Create Durable Run').item.json.run_id, stage_key: 'creative_strategy' }) }}",
+        "body": "={{ JSON.stringify({ contract_version: '1.0', run_id: $('Create Durable Run').first().json.run_id, stage_key: 'creative_strategy' }) }}",
         "options": {
-          "timeout": 300000,
+          "timeout": 600000,
           "response": {
-            "responseFormat": "json"
+            "responseFormat": "json",
+            "neverError": false
           }
         }
       },
@@ -117,30 +205,32 @@
         "httpHeaderAuth": {
           "name": "Cartoon Studio Worker API"
         }
-      }
+      },
+      "onError": "stopWorkflow"
     },
     {
-      "id": "cs-scriptwriting",
-      "name": "Scriptwriter Agent",
+      "id": "cs-stage-scriptwriting",
+      "name": "Scriptwriter Agent · السيناريو",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        -100,
-        0
+        -240,
+        -200
       ],
       "parameters": {
         "method": "POST",
-        "url": "={{ $vars.CARTOON_STUDIO_WORKER_URL + '/v1/runs/' + $('Create Durable Run').item.json.run_id + '/stages/scriptwriting' }}",
+        "url": "={{ $vars.CARTOON_STUDIO_WORKER_URL  }} + '/v1/runs/' + $('Create Durable Run').first().json.run_id + '/stages/scriptwriting' }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "httpHeaderAuth",
         "sendBody": true,
         "contentType": "raw",
         "rawContentType": "application/json",
-        "body": "={{ JSON.stringify({ contract_version: '1.0', run_id: $('Create Durable Run').item.json.run_id, stage_key: 'scriptwriting' }) }}",
+        "body": "={{ JSON.stringify({ contract_version: '1.0', run_id: $('Create Durable Run').first().json.run_id, stage_key: 'scriptwriting' }) }}",
         "options": {
-          "timeout": 300000,
+          "timeout": 600000,
           "response": {
-            "responseFormat": "json"
+            "responseFormat": "json",
+            "neverError": false
           }
         }
       },
@@ -148,30 +238,32 @@
         "httpHeaderAuth": {
           "name": "Cartoon Studio Worker API"
         }
-      }
+      },
+      "onError": "stopWorkflow"
     },
     {
-      "id": "cs-character_analysis",
-      "name": "Character Analysis Agent",
+      "id": "cs-stage-character_analysis",
+      "name": "Character Analysis Agent · تحليل الشخصية",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        150,
-        0
+        10,
+        -200
       ],
       "parameters": {
         "method": "POST",
-        "url": "={{ $vars.CARTOON_STUDIO_WORKER_URL + '/v1/runs/' + $('Create Durable Run').item.json.run_id + '/stages/character_analysis' }}",
+        "url": "={{ $vars.CARTOON_STUDIO_WORKER_URL  }} + '/v1/runs/' + $('Create Durable Run').first().json.run_id + '/stages/character_analysis' }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "httpHeaderAuth",
         "sendBody": true,
         "contentType": "raw",
         "rawContentType": "application/json",
-        "body": "={{ JSON.stringify({ contract_version: '1.0', run_id: $('Create Durable Run').item.json.run_id, stage_key: 'character_analysis' }) }}",
+        "body": "={{ JSON.stringify({ contract_version: '1.0', run_id: $('Create Durable Run').first().json.run_id, stage_key: 'character_analysis' }) }}",
         "options": {
-          "timeout": 300000,
+          "timeout": 600000,
           "response": {
-            "responseFormat": "json"
+            "responseFormat": "json",
+            "neverError": false
           }
         }
       },
@@ -179,30 +271,32 @@
         "httpHeaderAuth": {
           "name": "Cartoon Studio Worker API"
         }
-      }
+      },
+      "onError": "stopWorkflow"
     },
     {
-      "id": "cs-visual_direction",
-      "name": "Visual Director Agent",
+      "id": "cs-stage-visual_direction",
+      "name": "Visual Director Agent · التوجيه البصري",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        400,
-        0
+        260,
+        -200
       ],
       "parameters": {
         "method": "POST",
-        "url": "={{ $vars.CARTOON_STUDIO_WORKER_URL + '/v1/runs/' + $('Create Durable Run').item.json.run_id + '/stages/visual_direction' }}",
+        "url": "={{ $vars.CARTOON_STUDIO_WORKER_URL  }} + '/v1/runs/' + $('Create Durable Run').first().json.run_id + '/stages/visual_direction' }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "httpHeaderAuth",
         "sendBody": true,
         "contentType": "raw",
         "rawContentType": "application/json",
-        "body": "={{ JSON.stringify({ contract_version: '1.0', run_id: $('Create Durable Run').item.json.run_id, stage_key: 'visual_direction' }) }}",
+        "body": "={{ JSON.stringify({ contract_version: '1.0', run_id: $('Create Durable Run').first().json.run_id, stage_key: 'visual_direction' }) }}",
         "options": {
-          "timeout": 300000,
+          "timeout": 600000,
           "response": {
-            "responseFormat": "json"
+            "responseFormat": "json",
+            "neverError": false
           }
         }
       },
@@ -210,30 +304,32 @@
         "httpHeaderAuth": {
           "name": "Cartoon Studio Worker API"
         }
-      }
+      },
+      "onError": "stopWorkflow"
     },
     {
-      "id": "cs-voice_preparation",
-      "name": "Voice Preparation — Hassan",
+      "id": "cs-stage-voice_preparation",
+      "name": "Voice Preparation Agent · إعداد التعليق",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        650,
-        0
+        510,
+        -200
       ],
       "parameters": {
         "method": "POST",
-        "url": "={{ $vars.CARTOON_STUDIO_WORKER_URL + '/v1/runs/' + $('Create Durable Run').item.json.run_id + '/stages/voice_preparation' }}",
+        "url": "={{ $vars.CARTOON_STUDIO_WORKER_URL  }} + '/v1/runs/' + $('Create Durable Run').first().json.run_id + '/stages/voice_preparation' }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "httpHeaderAuth",
         "sendBody": true,
         "contentType": "raw",
         "rawContentType": "application/json",
-        "body": "={{ JSON.stringify({ contract_version: '1.0', run_id: $('Create Durable Run').item.json.run_id, stage_key: 'voice_preparation' }) }}",
+        "body": "={{ JSON.stringify({ contract_version: '1.0', run_id: $('Create Durable Run').first().json.run_id, stage_key: 'voice_preparation' }) }}",
         "options": {
-          "timeout": 300000,
+          "timeout": 600000,
           "response": {
-            "responseFormat": "json"
+            "responseFormat": "json",
+            "neverError": false
           }
         }
       },
@@ -241,30 +337,32 @@
         "httpHeaderAuth": {
           "name": "Cartoon Studio Worker API"
         }
-      }
+      },
+      "onError": "stopWorkflow"
     },
     {
-      "id": "cs-quality_assurance",
-      "name": "Quality Assurance Gate",
+      "id": "cs-stage-quality_assurance",
+      "name": "Quality Assurance Agent · ضمان الجودة",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        900,
-        0
+        760,
+        -200
       ],
       "parameters": {
         "method": "POST",
-        "url": "={{ $vars.CARTOON_STUDIO_WORKER_URL + '/v1/runs/' + $('Create Durable Run').item.json.run_id + '/stages/quality_assurance' }}",
+        "url": "={{ $vars.CARTOON_STUDIO_WORKER_URL  }} + '/v1/runs/' + $('Create Durable Run').first().json.run_id + '/stages/quality_assurance' }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "httpHeaderAuth",
         "sendBody": true,
         "contentType": "raw",
         "rawContentType": "application/json",
-        "body": "={{ JSON.stringify({ contract_version: '1.0', run_id: $('Create Durable Run').item.json.run_id, stage_key: 'quality_assurance' }) }}",
+        "body": "={{ JSON.stringify({ contract_version: '1.0', run_id: $('Create Durable Run').first().json.run_id, stage_key: 'quality_assurance' }) }}",
         "options": {
-          "timeout": 300000,
+          "timeout": 600000,
           "response": {
-            "responseFormat": "json"
+            "responseFormat": "json",
+            "neverError": false
           }
         }
       },
@@ -272,16 +370,17 @@
         "httpHeaderAuth": {
           "name": "Cartoon Studio Worker API"
         }
-      }
+      },
+      "onError": "stopWorkflow"
     },
     {
       "id": "cs-qa-gate",
-      "name": "QA Allows Review Package?",
+      "name": "QA Decision Gate · لا تجاوز للفشل",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1150,
-        0
+        1050,
+        -200
       ],
       "parameters": {
         "conditions": {
@@ -316,27 +415,28 @@
       }
     },
     {
-      "id": "cs-production-packaging",
-      "name": "Production Packaging",
+      "id": "cs-package",
+      "name": "Production Packaging · حزمة التسليم",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1400,
-        -120
+        1320,
+        -300
       ],
       "parameters": {
         "method": "POST",
-        "url": "={{ $vars.CARTOON_STUDIO_WORKER_URL + '/v1/runs/' + $('Create Durable Run').item.json.run_id + '/stages/production_packaging' }}",
+        "url": "={{ $vars.CARTOON_STUDIO_WORKER_URL  }} + '/v1/runs/' + $('Create Durable Run').first().json.run_id + '/stages/production_packaging' }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "httpHeaderAuth",
         "sendBody": true,
         "contentType": "raw",
         "rawContentType": "application/json",
-        "body": "={{ JSON.stringify({ contract_version: '1.0', run_id: $('Create Durable Run').item.json.run_id, stage_key: 'production_packaging' }) }}",
+        "body": "={{ JSON.stringify({ contract_version: '1.0', run_id: $('Create Durable Run').first().json.run_id, stage_key: 'production_packaging' }) }}",
         "options": {
-          "timeout": 300000,
+          "timeout": 600000,
           "response": {
-            "responseFormat": "json"
+            "responseFormat": "json",
+            "neverError": false
           }
         }
       },
@@ -344,16 +444,17 @@
         "httpHeaderAuth": {
           "name": "Cartoon Studio Worker API"
         }
-      }
+      },
+      "onError": "stopWorkflow"
     },
     {
-      "id": "cs-return-review",
-      "name": "Return Review Package",
+      "id": "cs-review-response",
+      "name": "Return Human Review Package",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.4,
       "position": [
-        1650,
-        -120
+        1580,
+        -300
       ],
       "parameters": {
         "respondWith": "json",
@@ -365,6 +466,10 @@
               {
                 "name": "X-Cartoon-Studio-Status",
                 "value": "awaiting-human-review"
+              },
+              {
+                "name": "X-Cartoon-Studio-Publish",
+                "value": "disabled"
               }
             ]
           }
@@ -372,13 +477,13 @@
       }
     },
     {
-      "id": "cs-return-qa-blocked",
-      "name": "Return QA Blocked",
+      "id": "cs-qa-block-response",
+      "name": "Return QA Blocked · إيقاف آمن",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.4,
       "position": [
-        1400,
-        150
+        1320,
+        0
       ],
       "parameters": {
         "respondWith": "json",
@@ -395,6 +500,144 @@
           }
         }
       }
+    },
+    {
+      "id": "cs-status",
+      "name": "Get Run Status",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -1500,
+        500
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "cartoon-studio/v1/status",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "cartoon-studio-v11-status",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Cartoon Studio Start Trigger"
+        }
+      }
+    },
+    {
+      "id": "cs-status-fetch",
+      "name": "Fetch Durable Run Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -1240,
+        500
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $vars.CARTOON_STUDIO_WORKER_URL  }} + '/v1/runs/' + $json.body.run_id' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth",
+        "options": {
+          "timeout": 600000,
+          "response": {
+            "responseFormat": "json",
+            "neverError": false
+          }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Cartoon Studio Worker API"
+        }
+      },
+      "onError": "stopWorkflow"
+    },
+    {
+      "id": "cs-status-response",
+      "name": "Return Run Status",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        -980,
+        500
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "cs-cancel",
+      "name": "Cancel Run",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -1500,
+        800
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "cartoon-studio/v1/cancel",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "cartoon-studio-v11-cancel",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Cartoon Studio Start Trigger"
+        }
+      }
+    },
+    {
+      "id": "cs-cancel-request",
+      "name": "Request Safe Cancellation",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -1240,
+        800
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $vars.CARTOON_STUDIO_WORKER_URL  }} + '/v1/runs/' + $json.body.run_id + '/cancel' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth",
+        "options": {
+          "timeout": 600000,
+          "response": {
+            "responseFormat": "json",
+            "neverError": false
+          }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Cartoon Studio Worker API"
+        }
+      },
+      "onError": "stopWorkflow"
+    },
+    {
+      "id": "cs-cancel-response",
+      "name": "Return Cancellation Status",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        -980,
+        800
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
     }
   ],
   "connections": {
@@ -402,7 +645,25 @@
       "main": [
         [
           {
+            "node": "Validate Intake Contract",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Intake Contract": {
+      "main": [
+        [
+          {
             "node": "Create Durable Run",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reject Invalid Intake",
             "type": "main",
             "index": 0
           }
@@ -413,113 +674,157 @@
       "main": [
         [
           {
-            "node": "Research Agent",
+            "node": "Research Agent · الأدلة والمصادر",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Research Agent": {
+    "Research Agent · الأدلة والمصادر": {
       "main": [
         [
           {
-            "node": "Creative Strategy Agent",
+            "node": "Creative Strategy Agent · الاستراتيجية التحريرية",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Creative Strategy Agent": {
+    "Creative Strategy Agent · الاستراتيجية التحريرية": {
       "main": [
         [
           {
-            "node": "Scriptwriter Agent",
+            "node": "Scriptwriter Agent · السيناريو",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Scriptwriter Agent": {
+    "Scriptwriter Agent · السيناريو": {
       "main": [
         [
           {
-            "node": "Character Analysis Agent",
+            "node": "Character Analysis Agent · تحليل الشخصية",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Character Analysis Agent": {
+    "Character Analysis Agent · تحليل الشخصية": {
       "main": [
         [
           {
-            "node": "Visual Director Agent",
+            "node": "Visual Director Agent · التوجيه البصري",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Visual Director Agent": {
+    "Visual Director Agent · التوجيه البصري": {
       "main": [
         [
           {
-            "node": "Voice Preparation — Hassan",
+            "node": "Voice Preparation Agent · إعداد التعليق",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Voice Preparation — Hassan": {
+    "Voice Preparation Agent · إعداد التعليق": {
       "main": [
         [
           {
-            "node": "Quality Assurance Gate",
+            "node": "Quality Assurance Agent · ضمان الجودة",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Quality Assurance Gate": {
+    "Quality Assurance Agent · ضمان الجودة": {
       "main": [
         [
           {
-            "node": "QA Allows Review Package?",
+            "node": "QA Decision Gate · لا تجاوز للفشل",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Production Packaging": {
+    "QA Decision Gate · لا تجاوز للفشل": {
       "main": [
         [
           {
-            "node": "Return Review Package",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "QA Allows Review Package?": {
-      "main": [
-        [
-          {
-            "node": "Production Packaging",
+            "node": "Production Packaging · حزمة التسليم",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Return QA Blocked",
+            "node": "Return QA Blocked · إيقاف آمن",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Production Packaging · حزمة التسليم": {
+      "main": [
+        [
+          {
+            "node": "Return Human Review Package",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Run Status": {
+      "main": [
+        [
+          {
+            "node": "Fetch Durable Run Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Durable Run Status": {
+      "main": [
+        [
+          {
+            "node": "Return Run Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cancel Run": {
+      "main": [
+        [
+          {
+            "node": "Request Safe Cancellation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Request Safe Cancellation": {
+      "main": [
+        [
+          {
+            "node": "Return Cancellation Status",
             "type": "main",
             "index": 0
           }
@@ -535,7 +840,7 @@
     "saveExecutionProgress": true,
     "executionTimeout": 0
   },
-  "versionId": "cartoon-studio-director-v1",
+  "versionId": "cartoon-studio-director-v1-1",
   "meta": {
     "templateCredsSetupCompleted": false,
     "instanceId": ""
