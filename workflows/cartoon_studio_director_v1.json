@@ -276,7 +276,7 @@
     },
     {
       "id": "cs-qa-gate",
-      "name": "QA Passed?",
+      "name": "QA Allows Review Package?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
@@ -299,9 +299,18 @@
                 "type": "string",
                 "operation": "equals"
               }
+            },
+            {
+              "id": "qa-revise",
+              "leftValue": "={{ $json.output.decision }}",
+              "rightValue": "revise",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
             }
           ],
-          "combinator": "and"
+          "combinator": "or"
         },
         "options": {}
       }
@@ -481,7 +490,7 @@
       "main": [
         [
           {
-            "node": "QA Passed?",
+            "node": "QA Allows Review Package?",
             "type": "main",
             "index": 0
           }
@@ -499,7 +508,7 @@
         ]
       ]
     },
-    "QA Passed?": {
+    "QA Allows Review Package?": {
       "main": [
         [
           {
