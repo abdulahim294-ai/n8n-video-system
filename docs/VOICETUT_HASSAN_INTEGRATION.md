@@ -8,7 +8,7 @@
 - Space: https://huggingface.co/spaces/hugging-apps/voicetut-egyptian-tashkeel
 
 ## Import
-Import `workflows/voice/voicetut_hassan_segment_tts.json` into n8n. Activate it only after validating the endpoint in the target n8n instance. It exposes:
+Import `workflows/voice/voicetut_hassan_segment_tts.json` into n8n. The webhook is configured for Header Auth: create/select an n8n Header Auth credential for trusted internal callers before activation, and send the matching header from the Director workflow. Activate only after validating the endpoint in the target n8n instance. It exposes:
 - `POST /webhook/cartoon-studio/voice/hassan`
 - JSON body: `{"narration_text":"...","project_id":"...","workflow_run_id":"...","segment_id":"..."}`
 - Response: generated WAV binary, with `X-Cartoon-Studio-Voice: Hassan`.
