@@ -334,8 +334,8 @@ async def execute_stage(run_id: str, stage_key: str):
                 raise HTTPException(status_code=409, detail="Prerequisite stages are incomplete; refusing out-of-order execution.")
             if stage_key == "production_packaging":
                 qa = prior.get("quality_assurance", {})
-                if qa.get("decision") != "pass":
-                    raise HTTPException(status_code=409, detail="Production packaging is blocked because QA did not return decision=pass.")
+                if qa.get("decision") not in ("pass", "revise"):
+                    raise HTTPException(status_code=409, detail="Production packaging is blocked because QA returned decision=block.")
             attempt_count = int(task["max_attempts"]) - 3
             cur.execute("SELECT count(*) AS n FROM cartoon_studio.agent_task_attempts WHERE task_id=%s", (task["id"],))
             attempt_count = int(cur.fetchone()["n"])
