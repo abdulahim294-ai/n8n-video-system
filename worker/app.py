@@ -363,6 +363,40 @@ async def execute_stage(run_id: str, stage_key: str):
             elapsed = int((time.monotonic() - started) * 1000)
             with db_connect() as conn:
                 with conn.cursor() as cur:
+                    if stage_key == "scriptwriting":
+                        cur.execute("SELECT COALESCE(MAX(version_no),0)+1 AS next_version FROM cartoon_studio.episode_scripts WHERE project_id=%s AND workflow_run_id=%s", (project_id, run_id))
+                        version_no = cur.fetchone()["next_version"]
+                        cur.execute(
+                            """INSERT INTO cartoon_studio.episode_scripts
+                               (project_id,workflow_run_id,version_no,title,language_code,script_markdown,word_count,estimated_duration_seconds,status)
+                               VALUES (%s,%s,%s,%s,'ar',%s,%s,%s,'draft') RETURNING id""",
+                            (project_id, run_id, version_no, output.get("title") or "Cartoon Studio episode", output["script_markdown"],
+                             len(output["script_markdown"].split()), int(output.get("estimated_duration_seconds") or 0)),
+                        )
+                        script_id = cur.fetchone()["id"]
+                        for seg in output["segments"]:
+                            cur.execute(
+                                """INSERT INTO cartoon_studio.episode_segments
+                                   (project_id,script_id,segment_no,title,objective,narration_text,target_duration_seconds,continuity_in,continuity_out,visual_beats,audio_cues,subtitle_payload,status)
+                                   VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,'pending')""",
+                                (project_id, script_id, int(seg["segment_no"]), seg.get("title"), seg.get("objective"), seg["narration_text"],
+                                 int(seg.get("target_duration_seconds") or 60), seg.get("continuity_in"), seg.get("continuity_out"),
+                                 Jsonb(seg.get("visual_beats") or []), Jsonb(seg.get("audio_cues") or []), Jsonb({"lines": seg.get("subtitle_lines") or []})),
+                            )
+                    elif stage_key == "character_analysis":
+                        cur.execute("SELECT id FROM cartoon_studio.episode_scripts WHERE project_id=%s AND workflow_run_id=%s ORDER BY version_no DESC LIMIT 1", (project_id, run_id))
+                        script_row = cur.fetchone()
+                        if not script_row:
+                            raise AgentError("character_analysis_requires_persisted_script")
+                        cur.execute(
+                            """INSERT INTO cartoon_studio.character_analyses
+                               (project_id,script_id,character_name,source_work,role_in_story,core_motivations,psychological_profile,character_arc,contradictions,analysis_markdown,evidence_summary,confidence)
+                               VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+                            (project_id, script_row["id"], output.get("character_name") or "Unknown", output.get("source_work") or "Unknown",
+                             output.get("role_in_story"), Jsonb(output.get("core_motivations") or []), Jsonb(output.get("psychological_profile") or {}),
+                             Jsonb(output.get("character_arc") or {}), Jsonb(output.get("contradictions") or []), output.get("analysis_markdown"),
+                             output.get("evidence_summary"), output.get("confidence")),
+                        )
                     cur.execute("UPDATE cartoon_studio.agent_task_attempts SET status='succeeded',finished_at=now(),latency_ms=%s,result_payload=%s WHERE id=%s", (elapsed, Jsonb(output), attempt_id))
                     cur.execute("UPDATE cartoon_studio.agent_tasks SET status='succeeded',output_payload=%s,checkpoint_payload=%s,finished_at=now(),updated_at=now(),error_code=NULL,error_summary=NULL WHERE id=%s", (Jsonb(output), Jsonb({"stage_key": stage_key, "completed_at": datetime.now(timezone.utc).isoformat()}), task_id))
                     checkpoint = dict(run["checkpoint"] or {})
