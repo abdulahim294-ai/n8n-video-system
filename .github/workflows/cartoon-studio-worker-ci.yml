@@ -26,4 +26,4 @@ jobs:
         run: python -m py_compile worker/app.py
       - name: Run contract tests
         working-directory: worker
-        run: pytest -q
+        run: PYTHONPATH=. pytest -q
