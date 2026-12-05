@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import hmac
 import json
 import os
 import re
@@ -70,7 +71,7 @@ def env_required(name: str) -> str:
 
 def auth_check(x_worker_token: str | None = Header(default=None)) -> None:
     expected = env_required("CARTOON_STUDIO_WORKER_TOKEN")
-    if not x_worker_token or not hashlib.sha256(x_worker_token.encode()).digest() == hashlib.sha256(expected.encode()).digest():
+    if not x_worker_token or not hmac.compare_digest(x_worker_token, expected):
         raise HTTPException(status_code=401, detail="Invalid worker token")
 
 def db_connect():
@@ -273,7 +274,7 @@ def create_run(req: RunRequest):
             cur.execute(
                 """INSERT INTO cartoon_studio.workflow_runs
                    (project_id,run_key,trigger_type,status,current_stage,checkpoint,idempotency_key,started_at)
-                   VALUES (%s,%s,'webhook','running','research',%s,%s,now())
+                   VALUES (%s,%s,'manual','running','research',%s,%s,now())
                    RETURNING id""",
                 (req.project_id, req.idempotency_key, Jsonb({"intake": request_payload, "contract_version": "1.0"}), req.idempotency_key),
             )
@@ -291,8 +292,6 @@ def create_run(req: RunRequest):
                 "UPDATE cartoon_studio.idempotency_keys SET status='completed',response_payload=%s WHERE namespace_key='cartoon-studio-run' AND key_hash=%s",
                 (Jsonb(result), key_hash),
             )
-            cur.execute("INSERT INTO cartoon_studio.audit_events(project_id,actor_type,actor_key,action_key,target_type,target_id,correlation_id,event_data) VALUES (%s,'system','cartoon-studio-worker','run_created','workflow_run',%s,%s,%s)",
-                        (req.project_id, run_id, run_id, Jsonb({"run_key": req.idempotency_key, "topic": req.topic})))
         conn.commit()
     return result
 
@@ -351,9 +350,7 @@ async def execute_stage(run_id: str, stage_key: str):
                     checkpoint = dict(run["checkpoint"] or {})
                     checkpoint.setdefault("completed_stages", []).append(stage_key)
                     cur.execute("UPDATE cartoon_studio.workflow_runs SET current_stage=%s,checkpoint=%s,status=%s,updated_at=now(),finished_at=%s WHERE id=%s",
-                                (STAGE_NEXT[stage_key], Jsonb(checkpoint), "paused" if stage_key == "production_packaging" else "running", datetime.now(timezone.utc) if stage_key == "production_packaging" else None, run_id))
-                    cur.execute("INSERT INTO cartoon_studio.audit_events(project_id,actor_type,actor_key,action_key,target_type,target_id,correlation_id,event_data) VALUES (%s,'system','cartoon-studio-worker','stage_succeeded','agent_task',%s,%s,%s)",
-                                (project_id, stage_key, run_id, Jsonb({"attempt_no": attempt_no, "latency_ms": elapsed})))
+                                (STAGE_NEXT[stage_key], Jsonb(checkpoint), "paused" if stage_key == "production_packaging" else "running", None, run_id))
                 conn.commit()
             return {"run_id": run_id, "stage_key": stage_key, "status": "succeeded", "output": output, "attempt_no": attempt_no}
         except HTTPException:
