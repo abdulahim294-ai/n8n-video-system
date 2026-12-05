@@ -1,6 +1,6 @@
-# Pinned control-plane image: update only after a tested upgrade.
-# Keep any future external task-runner image on this exact matching version.
-FROM n8nio/n8n:2.50.7
+# Pin the current stable n8n release; update only after a tested upgrade.
+# Any future external task-runner image must use this exact matching version.
+FROM n8nio/n8n:3.4.4
 
 ENV N8N_DIAGNOSTICS_ENABLED=false \
     N8N_VERSION_NOTIFICATIONS_ENABLED=false \
