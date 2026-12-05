@@ -1,0 +1,29 @@
+name: Cartoon Studio Worker CI
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "worker/**"
+      - ".github/workflows/cartoon-studio-worker-ci.yml"
+  push:
+    branches: [feature/cartoon-studio-final-v1]
+    paths:
+      - "worker/**"
+      - ".github/workflows/cartoon-studio-worker-ci.yml"
+jobs:
+  worker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: worker/requirements-dev.txt
+      - name: Install dependencies
+        run: pip install -r worker/requirements-dev.txt
+      - name: Compile worker
+        run: python -m py_compile worker/app.py
+      - name: Run contract tests
+        working-directory: worker
+        run: pytest -q
