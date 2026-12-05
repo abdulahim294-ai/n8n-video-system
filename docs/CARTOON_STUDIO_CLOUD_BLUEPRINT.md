@@ -1,141 +1,119 @@
-# Cartoon Studio Cloud — Production Blueprint v2
+# Cartoon Studio Cloud — Approved Architecture v1.0
 
-Last updated: 2026-12-04
+Last reviewed: 2026-12-05
 
-## Objective
-Produce one original Arabic long-form cartoon-analysis video per day, entirely in cloud services. No phone, Termux, laptop, or local rendering. Editorial target: usually 9–12 minutes, but never pad a video to reach a duration. Voice identity: serious, intelligent Arabic narration, thoughtful analysis, restrained humor, emotional storytelling, no face reveal.
+## Product boundary
 
-Coverage: character analysis, psychology, relationships, memorable scenes, classic childhood nostalgia, Cartoon Network history, modern cartoons, storytelling, world-building, comparisons, and rankings.
+Cartoon Studio creates Arabic-language analysis videos about animated cartoons (not anime) with a serious, intelligent narration style, thoughtful character analysis, and restrained humor. It is a production assistant, not an autonomous public publisher.
 
-## Cloud architecture
-- n8n Community Edition on a cloud web service (Render is a candidate, not guaranteed always-on production hosting).
-- Supabase Postgres for durable state, workflow ledger, topic history, and analytics.
-- Google Drive as the human-readable archive and deliverable library.
-- GitHub for source code, workflow JSON, schemas, and cloud rendering jobs.
-- Google OAuth 2.0 for Drive; credentials stay in n8n credentials/environment variables, never Git.
-- Cloud render workers process each segment and final assembly. No local processing.
+The output of v1.0 is a reviewable production package: research dossier, evidence map, script, minute-level segments, visual storyboard, narration preparation, CapCut edit sheet, QA report, thumbnail concepts, and publishing metadata. YouTube publication remains a separate approval-gated action.
 
-Render Free is best-effort prototype hosting only: services sleep after inactivity, use ephemeral filesystems, and do not support one-off jobs. Do not run durable SQLite or store video files there.
+## Architecture
 
-GitHub Actions standard hosted runners are free/unlimited for public repositories, with ubuntu-latest documented at 4 CPU, 16 GB RAM, and 14 GB SSD. This is an ephemeral job runner, not persistent storage or an always-on server. Keep the repository public and stop jobs if eligibility changes; never incur private-runner charges.
+- **Studio Director:** the central n8n orchestrator. Owns the state machine, stage sequencing, bounded retries, checkpoints, budget guardrails, and final package assembly.
+- **n8n on Render:** control plane only. It must not perform FFmpeg/Chromium rendering or store durable media.
+- **Supabase Postgres:** durable state in the isolated `cartoon_studio` schema. The live deployment uses schema-level isolation inside the existing SOMA project; it does not modify `public` or `n8n`.
+- **Google Drive:** human-readable documents, approved media references, audio, and final deliverable archive.
+- **GitHub:** versioned code, workflow exports, SQL, tests, and ephemeral cloud render jobs.
+- **Cloud render worker:** a separate, short-lived job that downloads approved inputs, runs FFmpeg, validates outputs, and uploads results to Drive or another explicitly approved store.
 
-## Multi-agent team
-Agents are logical n8n roles, not separate servers or subscriptions. Reuse model endpoints and quota guards.
+Google Sheets is an administrative registry/dashboard only. It is not the operational database and is not required in the runtime path.
 
-1. Executive Producer — daily topic/category and quota controller.
-2. Trend Scout — trends, search demand, audience questions.
-3. Research Agent — credible sources and factual dossier.
-4. Deep Analysis Agent — character motivation, relationships, themes.
-5. Fact Checker — verifies names, dates, episodes, and claims.
-6. Scriptwriter — Arabic narration, hook, narrative arc, payoff, CTA.
-7. Story Editor — pacing, emotional flow, removes repetition/padding.
-8. Visual Director — scene and shot planning.
-9. Pinterest Scout — discovery only where API access and terms permit.
-10. Backup Visual Scout — Pexels, Pixabay, Commons, licensed sources.
-11. Rights Auditor — records creator, source URL, license/permission, date; blocks unverified assets.
-12. Voice Director — consistent Arabic voice and settings.
-13. Segment Editor — minute-level assembly, transitions, effects, subtitles.
-14. Thumbnail Director — four concepts and scoring.
-15. QC Auditor — technical, editorial, rights, audio/video checks.
-16. Publishing Manager — private/unlisted upload and metadata.
-17. Growth Analyst — CTR, retention, watch time, and audience feedback.
+## Agent topology
 
-Implement these as reusable prompts/sub-workflows with typed JSON contracts. Do not make 17 LLM calls by default; use deterministic code for routing, file operations, QC, and scoring.
+The Director coordinates eight sequential specialist agents. These are logical sub-workflows, not separate paid services.
 
-## Daily pipeline
-A. Discover topics from YouTube trends/search, public web sources, and audience discussions. Rotate categories. Deduplicate against Supabase. Score originality, relevance, evidence quality, emotional depth, visual availability, competition, and long-form potential.
+1. **Research Agent** — gathers reliable sources, records claims, checks evidence, and flags uncertain facts.
+2. **Creative Strategy Agent** — defines the editorial thesis, hook, audience promise, narrative arc, and differentiating angle.
+3. **Scriptwriter Agent** — writes natural Arabic narration with clear structure, pacing, payoff, and CTA.
+4. **Character Analysis Agent** — analyzes motivations, psychology, contradictions, development, relationships, and supporting evidence.
+5. **Visual Director Agent** — plans visual beats, scene references, transitions, graphics, and rights-aware source alternatives.
+6. **Voice Preparation Agent** — prepares narration chunks, pronunciation notes, pacing, subtitle text, and audio requirements.
+7. **Quality Assurance Agent** — checks factual support, Arabic quality, continuity, duration, repetition, rights, and deliverable completeness.
+8. **Production Agent** — creates the CapCut edit sheet, file manifest, thumbnail brief, and complete handoff package.
 
-B. Research and write. The researcher and fact-checker work independently of the scriptwriter. Produce an Arabic script with a strong hook, context, narrative progression, analysis, payoff, and CTA. Reject unsupported claims, repetition, and padding.
+The Director may call a specialist again only for a targeted revision. Do not turn every deterministic operation into an LLM call.
 
-C. Split into approximately 60-second production segments (not rigidly exactly 60 seconds). Each segment includes:
-- segment ID and sequence number
-- narration text and target duration
-- previous/next segment continuity summary
-- opening/closing transition instructions
-- purposeful visual beats (rough starting guide: 5–10 per minute, adjusted to story)
-- asset list with rights metadata
-- music/ambience/SFX cues from permitted sources
-- subtitle timing
-- render status, retry count, and output file IDs
+## State machine and reliability
 
-D. Render segments independently, QC them, then assemble in order. Maintain the same voice, loudness, fonts, color treatment, and motion language. Every cut must support the narration; do not cut just to maximize shot count.
+- Workflow run states: `queued`, `running`, `waiting_retry`, `paused`, `succeeded`, `failed`, `cancelled`.
+- Task states: `pending`, `ready`, `running`, `waiting_retry`, `succeeded`, `failed`, `blocked`, `skipped`, `cancelled`.
+- Maximum attempts per task: three total, including the first attempt.
+- Save a checkpoint after every successful stage.
+- Use idempotency keys for run creation, task creation, file delivery, and notifications.
+- Resume from the last verified checkpoint; never rerun successful stages unless their input version changed.
+- Use exponential backoff for transient errors and explicit cooldown on HTTP 429.
+- If quota is exhausted, stop and preserve state. No paid fallback.
+- Non-recoverable failures move to a visible failed/blocked state and preserve diagnostic context without secrets.
 
-## Visual-source failover
-1. Pinterest API/search only if authorized and technically supported.
-2. Pexels API.
-3. Pixabay API.
-4. Wikimedia Commons / public-domain / Creative Commons sources after checking each exact license.
-5. Original motion graphics, diagrams, timelines, typography, and non-infringing generated illustrations.
+## Agent data contract
 
-If a provider fails or reaches quota, switch to the next approved source. If no rights-cleared asset exists, use original visuals or pause that scene. Do not scrape around failed APIs or assume Pinterest images are reusable.
+Every specialist receives a versioned JSON envelope containing:
+- `contract_version`
+- `project_id`
+- `workflow_run_id`
+- `task_id`
+- `stage_key`
+- `language_code` (must be `ar`)
+- `input`
+- `constraints`
+- `previous_checkpoint`
 
-Pixabay requires caching search results for 24 hours and prohibits systematic mass downloads; respect its API conditions. Pexels has default request limits and may allow free increases subject to attribution requirements.
+Every specialist returns:
+- `contract_version`
+- `status` (`succeeded`, `needs_revision`, or `blocked`)
+- `output`
+- `evidence_refs`
+- `warnings`
+- `quality_checks`
+- `next_checkpoint`
 
-## Minute-level editing style
-Mix purposeful cuts, zooms, pans, overlays, maps, character timelines, captions, diagrams, licensed backgrounds, and permitted short excerpts. Layer narration, permitted ambience/music, and restrained sound effects. Duck music under speech; normalize and check clipping, silence, and channel balance. Ensure Arabic RTL subtitle shaping and legible fonts.
+Reject malformed output before saving it. Store large text/files outside the workflow execution payload where practical; persist references and hashes instead.
 
-Cartoon excerpts are copyrighted material and can trigger Content ID or monetization issues. Commentary/criticism may be legally relevant in some jurisdictions, but fair use is fact-specific and not guaranteed. Prioritize original analysis and licensed/public-domain visuals; retain a rights/source log. Avoid repetitive slideshows and minimally transformed compilations.
+## Production sequence
 
-## Google Drive structure
-Create root folder Cartoon Studio with:
-- 00_Admin
-- 01_Ideas
-- 02_Research
-- 03_Scripts
-- 04_Assets_Approved
-- 05_Audio
-- 06_Segments
-- 07_Final_Videos
-- 08_Thumbnails
-- 09_Analytics
-- 10_Rights_and_Licenses
-- 99_Temporary
+1. Intake: validate topic, format, language, target duration, and user constraints.
+2. Research: source registry, atomic claims, evidence links, uncertainty labels.
+3. Strategy: thesis, hook, audience promise, outline, emotional arc.
+4. Script: versioned Arabic draft and duration estimate.
+5. Character analysis: motivations, contradictions, arc, relationships, evidence.
+6. Segmenting and visual planning: approximately one-minute units, continuity in/out, purposeful visual beats, audio cues, subtitles, and asset references.
+7. Voice preparation: user voice recording or an explicitly approved free TTS option; test a short sample before full narration.
+8. QA: factual, editorial, linguistic, rights, audio, timing, and package checks.
+9. Production packaging: numbered folders/files, manifest, edit sheet, thumbnail brief, metadata, and review status.
 
-Supabase is the source of truth for state and IDs; Drive stores files and deliverables. Keep final MP4, script, narration, subtitles, thumbnail variants, and rights manifest. Delete temporary renders after successful final upload.
+Do not force a fixed duration. Never pad weak material to reach a target length.
 
-A standard personal Google Account includes up to 15 GB shared across Drive, Gmail, and Photos. At 4 Mbps, a 10-minute video is roughly 300 MB before overhead; 15 GB could hold about 50 such videos only if the entire quota is available. Actual capacity depends on existing usage and bitrate.
+## Rights and source policy
 
-## Thumbnail lifecycle
-- Generate four distinct 16:9 concepts per video.
-- Score mobile-size legibility, focal point, contrast, text count, accuracy, and similarity to recent uploads.
-- Select one launch thumbnail; keep three alternatives.
-- If eligible, use YouTube Studio Test & Compare: up to three variants, winner selected based on watch time. It is currently desktop-only, requires advanced features, and excludes some video/privacy categories. Do not assume the Data API can control native experiments.
-- YouTube API thumbnail replacement is not an A/B test and costs about 50 quota units per call.
-- Review at days 30, 60, and 90. Change only when enough impressions and performance data exist.
-- At final review, restore the original only if data supports it; otherwise retain the proven winner.
+- Pinterest is discovery/reference only unless the exact asset's license or permission allows the intended use.
+- Store the source URL, creator, license, retrieval date, attribution, and rights decision for every asset.
+- `unverified` or `blocked` assets are not publishable.
+- Prefer user-created visuals, original diagrams, public-domain works, and assets with clear licenses.
+- Commentary/criticism does not guarantee fair use or immunity from Content ID. The Rights Auditor must flag risk; it cannot make a legal guarantee.
 
-## Publishing and analytics
-Upload private/unlisted by default. Validate title, description, language, category, captions, thumbnail, playlist, and processing status. Public release follows the configured approval policy. Measure impressions CTR, average view duration, first-30-second retention, relative retention, watch time, returning viewers, and subscriber conversion. Views and monetization cannot be guaranteed.
+## Cost policy
 
-## Failover and reliability
-Every provider has health checks, quota tracking, bounded retries, exponential backoff, 429 cooldown, provider fallback, checkpoints, idempotency keys, dead-letter handling, and notifications.
+v1.0 is strictly `free_only`. No paid APIs, trials, subscriptions, billing activation, overage, or automatic upgrades. The database rejects nonzero paid budget and paid usage entries. If a provider does not clearly offer a free quota without billing exposure, exclude it until separately approved.
 
-- Pinterest unavailable -> Pexels -> Pixabay -> verified Commons/public-domain -> original graphics.
-- Gemini quota exhausted -> another configured free-tier model -> pause and resume after reset. Never paid fallback.
-- TTS quota exhausted -> pre-tested free alternative -> pause voice stage.
-- Render worker fails -> bounded retry on another eligible public runner or smaller segment.
-- Drive unavailable -> queue only if another approved free cloud store exists; otherwise pause archiving safely.
-- YouTube auth/quota failure -> retain final video and metadata in Drive; retry after recovery.
+## Storage policy
 
-## Hard $0 controls
-No payment method, paid trial, subscription, paid API, overage, or automatic upgrade. Use only explicit free-tier models and quotas. No silent paid fallback. If a free quota is exhausted, pause and resume later. Daily delivery is a target, not a guarantee under a strict zero-cost constraint.
+- Supabase stores state, metadata, checkpoints, and file references.
+- Google Drive stores project documents and delivery files.
+- Do not store final MP4s in the Render filesystem or assume the free Supabase Storage allowance is suitable for video.
+- Temporary render files are ephemeral and removed after a verified upload.
 
-## Required user-side authorization
-1. Render: connect the intended second account/workspace through the Render connector.
-2. Google Drive: authorize Drive OAuth inside n8n. The ChatGPT Google Drive connector is unavailable in this environment, but the Drive REST API can be connected directly to n8n.
-3. Google Cloud: enable Drive API and YouTube Data API, configure OAuth consent, authorize the channel.
-4. Gemini: provide a free-tier API key without enabling billing.
-5. Pinterest/Pexels/Pixabay: optional API credentials.
-6. Keep GitHub repository public for free hosted render runners.
+## Render and task-runner limitation
 
-## Deployment order
-1. Build workflow JSON and SQL schema.
-2. Validate in cloud CI only.
-3. Deploy n8n control plane on the connected Render account.
-4. Create a separate Supabase project only after confirming $0 pricing.
-5. Connect Drive OAuth and create folder structure.
-6. Connect free AI and visual-source credentials.
-7. Test one segment.
-8. Render and QC a full pilot.
-9. Upload privately/unlisted.
-10. Tune quality, then enable daily schedule.
+The current Render service is on the free plan and is suitable only as a best-effort prototype control plane. Its logs show JavaScript task-runner broker connection errors. n8n documents internal runner mode as deprecated and recommends external mode for production; the external runner image must match the n8n version. Do not certify Code-node execution until a matching external runner is deployed and tested. Keep the initial workflows free of Code nodes where possible.
+
+## Publishing and human approval
+
+- Generate metadata and thumbnail concepts automatically.
+- Uploads, if later implemented, default to private/unlisted.
+- Public release requires an explicit separate approval.
+- Do not claim that views, monetization, or a publishing schedule are guaranteed.
+
+## Current implementation state
+
+See [README](../README.md), [Database Schema v1](DATABASE_SCHEMA_V1.md), and the deployment runbook. The schema is installed and verified; Render is live but task-runner reliability, the dedicated worker login credential, n8n workflow import, cloud render job, Drive OAuth, and a full end-to-end pilot remain open gates.
