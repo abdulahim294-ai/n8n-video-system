@@ -275,13 +275,45 @@
       }
     },
     {
-      "id": "cs-production_packaging",
+      "id": "cs-qa-gate",
+      "name": "QA Passed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1150,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "qa-pass",
+              "leftValue": "={{ $json.output.decision }}",
+              "rightValue": "pass",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "cs-production-packaging",
       "name": "Production Packaging",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1150,
-        0
+        1400,
+        -120
       ],
       "parameters": {
         "method": "POST",
@@ -306,13 +338,13 @@
       }
     },
     {
-      "id": "cs-respond",
+      "id": "cs-return-review",
       "name": "Return Review Package",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.4,
       "position": [
-        1420,
-        0
+        1650,
+        -120
       ],
       "parameters": {
         "respondWith": "json",
@@ -324,6 +356,31 @@
               {
                 "name": "X-Cartoon-Studio-Status",
                 "value": "awaiting-human-review"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "cs-return-qa-blocked",
+      "name": "Return QA Blocked",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1400,
+        150
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 422,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "X-Cartoon-Studio-Status",
+                "value": "qa-blocked"
               }
             ]
           }
@@ -424,7 +481,7 @@
       "main": [
         [
           {
-            "node": "Production Packaging",
+            "node": "QA Passed?",
             "type": "main",
             "index": 0
           }
@@ -436,6 +493,24 @@
         [
           {
             "node": "Return Review Package",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "QA Passed?": {
+      "main": [
+        [
+          {
+            "node": "Production Packaging",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return QA Blocked",
             "type": "main",
             "index": 0
           }
