@@ -1,0 +1,40 @@
+name: Cartoon Studio worker tests
+
+on:
+  push:
+    branches:
+      - feature/cartoon-studio-agent-bootstrap-v1.2
+  pull_request:
+    branches:
+      - main
+      - feature/cartoon-studio-final-v1
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cartoon-studio-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  worker-and-workflow-contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: worker/requirements-dev.txt
+
+      - name: Install test dependencies
+        run: python -m pip install --disable-pip-version-check -r worker/requirements-dev.txt
+
+      - name: Run worker and workflow contract tests
+        env:
+          PYTHONPATH: worker
+        run: python -m pytest -q worker/tests
