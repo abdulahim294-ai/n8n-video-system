@@ -1,0 +1,117 @@
+name: Hugging Face local model smoke test
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/cartoon-studio-agent-bootstrap-v1.2
+    paths:
+      - .github/workflows/hf-local-model-smoke.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hf-local-model-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  qwen-cpu-smoke-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Cache Qwen GGUF model
+        id: model-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/Qwen3-4B-Q4_K_M.gguf
+          key: hf-qwen3-4b-q4-k-m-1206cf64b64392ba533af8e1e6d793ac290c8111
+
+      - name: Download official Qwen3-4B Q4_K_M model
+        if: steps.model-cache.outputs.cache-hit != 'true'
+        run: |
+          curl --location --fail --retry 5 --retry-delay 3 \
+            "https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf?download=true" \
+            --output "${{ runner.temp }}/Qwen3-4B-Q4_K_M.gguf"
+          test "$(stat -c%s "${{ runner.temp }}/Qwen3-4B-Q4_K_M.gguf")" -gt 2000000000
+
+      - name: Pull llama.cpp CPU server
+        run: docker pull ghcr.io/ggml-org/llama.cpp:server
+
+      - name: Start local Qwen server
+        run: |
+          docker run --detach --name qwen-local \
+            --publish 127.0.0.1:8080:8080 \
+            --volume "${{ runner.temp }}:/models:ro" \
+            ghcr.io/ggml-org/llama.cpp:server \
+            --model /models/Qwen3-4B-Q4_K_M.gguf \
+            --host 0.0.0.0 --port 8080 --ctx-size 8192 \
+            --threads 4 --api-key local-smoke-only
+
+      - name: Wait for model readiness
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:8080/health; then
+              exit 0
+            fi
+            sleep 5
+          done
+          docker logs qwen-local
+          exit 1
+
+      - name: Validate Arabic JSON generation
+        run: |
+          python - <<'PY'
+          import json
+          import re
+          import urllib.request
+
+          payload = {
+              "model": "Qwen3-4B",
+              "messages": [
+                  {
+                      "role": "system",
+                      "content": "أنت وكيل عربي متخصص. أجب بكائن JSON صالح فقط دون Markdown أو شرح خارجه. استخدم العربية الفصحى الواضحة. /no_think"
+                  },
+                  {
+                      "role": "user",
+                      "content": "أعد كائن JSON يحتوي على status بقيمة ok، وlanguage بقيمة ar، وملخص عربي قصير من ثلاث نقاط عن تنظيم مهمة إنتاج محتوى."
+                  }
+              ],
+              "temperature": 0.4,
+              "top_p": 0.8,
+              "max_tokens": 400,
+              "response_format": {"type": "json_object"}
+          }
+          request = urllib.request.Request(
+              "http://127.0.0.1:8080/v1/chat/completions",
+              data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+              headers={
+                  "Content-Type": "application/json",
+                  "Authorization": "Bearer local-smoke-only"
+              },
+              method="POST",
+          )
+          with urllib.request.urlopen(request, timeout=300) as response:
+              result = json.load(response)
+          content = result["choices"][0]["message"]["content"]
+          parsed = json.loads(content)
+          assert parsed.get("status") == "ok", parsed
+          assert parsed.get("language") == "ar", parsed
+          summary = parsed.get("summary")
+          assert isinstance(summary, list) and len(summary) == 3, parsed
+          assert any(re.search(r"[\u0600-\u06FF]", str(item)) for item in summary), parsed
+          print(json.dumps(parsed, ensure_ascii=False, indent=2))
+          print("MODEL_SMOKE_TEST=PASS")
+          PY
+
+      - name: Show server logs on failure
+        if: failure()
+        run: docker logs qwen-local || true
+
+      - name: Stop local model server
+        if: always()
+        run: docker rm --force qwen-local || true
